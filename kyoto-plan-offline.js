@@ -1,7 +1,7 @@
 // 從 claude.ai 頁面同步下來的行程快照，只給本機打開 kyoto-planner.html 時使用。
 // 重新同步時整個檔案會被覆寫。
 window.KYOTO_PLAN_SNAPSHOT = {
- "savedAt": "2026-12-10T00:28:28+08:00",
+ "savedAt": "2026-12-10T00:37:08+08:00",
  "events": [
   {
    "branch": "TPE T1 18:15 → KIX T1 21:45",
@@ -499,6 +499,17 @@ window.KYOTO_PLAN_SNAPSHOT = {
    "start": 1050,
    "url": "https://maps.app.goo.gl/d5EVJ9AVxEhv9ZZG6",
    "id": "emxevuvpetqkgml"
+  },
+  {
+   "branch": "",
+   "cat": "超市",
+   "day": "0209",
+   "dur": 60,
+   "name": "Market Garden",
+   "placeId": "marketgarden",
+   "start": 1170,
+   "url": "https://maps.app.goo.gl/4vsZx25yZqWtZcKfA",
+   "id": "emxgch2h0kpc1gm"
   },
   {
    "branch": "08:45 → 10:05",
