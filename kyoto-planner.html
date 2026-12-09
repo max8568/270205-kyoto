@@ -939,8 +939,8 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
   render();
   scrollToFirst();
 
-  // 在本機直接打開檔案時，載入旁邊 kyoto-plan-offline.js 裡從雲端同步下來的行程
-  if (location.protocol === "file:") {
+  // 在本機直接打開檔案或放在 GitHub Pages 時，載入旁邊 kyoto-plan-offline.js 裡從雲端同步下來的行程
+  if (location.protocol === "file:" || /\.github\.io$/.test(location.hostname)) {
     var sc = document.createElement("script");
     sc.src = "kyoto-plan-offline.js";
     sc.onload = function () {
