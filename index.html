@@ -1,6 +1,9 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>京都行程排程</title>
-<meta name="claude:search" content="一個六天京都旅行的行程排程工具。左側依類別與區域列出餐廳、景點與購物地點，拖曳到右側 06:00–24:00 的每日時間軸排入行程，可移動、調整長度或刪除。可收合左側欄位，同時並排查看六天的行程。外觀像週曆或行事曆。">
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&family=IBM+Plex+Mono:wght@500&display=swap">
@@ -43,7 +46,7 @@
 ::-webkit-scrollbar-corner { background: transparent; }
 
 html, body { height: 100%; }
-body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
@@ -70,6 +73,8 @@ button, input, select { font: inherit; color: inherit; }
 .status[data-state="ok"] { color: var(--shop); background: var(--shop-bg); }
 .status[data-state="err"] { color: var(--food); background: var(--food-bg); }
 .status[data-state="ro"] { color: var(--sight); background: var(--sight-bg); }
+.top-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.top-r .fold { padding: 3px 10px; }
 
 .main {
   display: grid; grid-template-columns: 112px minmax(0, 1fr) 550px; gap: 12px; min-height: 0;
@@ -233,11 +238,16 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
   .card, .chip, .day { transition: background-color 0.12s, border-color 0.12s; }
 }
 </style>
-
+</head>
+<body>
 <div class="app">
   <header class="top">
     <h1>京都行程 <small>2027.02.05 五 – 02.10 三</small></h1>
-    <div id="status" class="status" data-state="wait">連線中…</div>
+    <div class="top-r">
+      <div id="status" class="status" data-state="wait">載入中…</div>
+      <button id="useFileBtn" class="fold" type="button" hidden>改用行程檔</button>
+      <button id="exportBtn" class="btn" type="button" title="把目前的行程存成 kyoto-plan-offline.js">匯出行程</button>
+    </div>
   </header>
   <main class="main">
     <nav class="panel rail" aria-label="類別">
@@ -384,13 +394,13 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
   var S = {
     day: DAYS[0].key, cat: "全部", q: "", docDays: new Set(),
     events: new Map(), custom: new Map(),
-    mode: "connecting", readOnly: false, loaded: false, stale: false,
-    dbError: null, writeError: null, pending: 0,
-    selected: null, drag: null, base: null
+    readOnly: false, dirty: false, base: null, fileSnap: null, fileMissing: false,
+    selected: null, drag: null
   };
-  var db = null, chains = {}, suppressClickUntil = 0;
+  var suppressClickUntil = 0, PLAN_FILE = "kyoto-plan-offline.js";
 
   var $ = function (id) { return document.getElementById(id); };
+  var exportBtn = $("exportBtn"), useFileBtn = $("useFileBtn");
   var statusEl = $("status"), listEl = $("list"), chipsEl = $("chips"), daysEl = $("days"), hintEl = $("hint");
   var scroller = $("scroller"), grid = $("grid"), hoursEl = $("hours"), lanesEl = $("lanes"), ghost = $("ghost");
   var weekEl = $("weekhead"), weekCols = $("weekcols"), foldBtn = $("foldBtn"), unfoldBtn = $("unfoldBtn");
@@ -445,7 +455,8 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
       localStorage.setItem(LS_KEY, JSON.stringify({
         events: Array.from(S.events.values()),
         custom: Array.from(S.custom.values()),
-        base: S.base || null
+        base: S.base || null,
+        dirty: S.dirty
       }));
     } catch (e) { /* 瀏覽器不允許儲存時就只留在畫面上 */ }
   }
@@ -454,6 +465,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
       var d = JSON.parse(localStorage.getItem(LS_KEY) || "null");
       if (!d) return;
       S.base = typeof d.base === "string" ? d.base : null;
+      S.dirty = d.dirty === true;
       (d.events || []).forEach(function (v) { if (validEvent(v) && v.id) S.events.set(v.id, v); });
       (d.custom || []).forEach(function (v) { if (validPlace(v) && v.id) S.custom.set(v.id, v); });
     } catch (e) { /* 忽略 */ }
@@ -463,26 +475,10 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
     for (var k in obj) if (k !== "id") b[k] = obj[k];
     return b;
   }
-  function write(col, id, body) {
-    if (S.mode !== "db") { persistLocal(); return; }
-    var ref = db.collection(col).doc(id), key = col + "/" + id;
-    var run = function () { return body ? ref.set(body) : ref.delete(); };
-    S.pending++; setStatus();
-    chains[key] = (chains[key] || Promise.resolve()).then(function () {
-      return run().catch(function (err) {
-        if (err && err.code === "unavailable") {
-          return new Promise(function (r) { setTimeout(r, 400 + Math.random() * 800); }).then(run);
-        }
-        throw err;
-      });
-    }).then(function () {
-      S.writeError = null;
-    }, function (err) {
-      var c = err && err.code;
-      if (c === "invalid_argument") { S.readOnly = true; applyReadOnly(); S.writeError = null; }
-      else if (c === "quota_exceeded") S.writeError = "雲端空間已滿，刪掉一些項目再試";
-      else S.writeError = "剛才的變更沒存到，請重新整理再試";
-    }).then(function () { S.pending--; setStatus(); });
+  // 修改先存在這個瀏覽器；按「匯出行程」才會寫回 kyoto-plan-offline.js
+  function write() {
+    S.dirty = true;
+    persistLocal(); setStatus();
   }
   function saveEvent(ev) {
     var old = S.events.get(ev.id);
@@ -504,26 +500,19 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
   }
 
   /* ---------- 狀態 ---------- */
+  function stamp(iso) { return iso.slice(5, 7) + "/" + iso.slice(8, 10) + " " + iso.slice(11, 16); }
   function setStatus() {
-    var t, s, tip = "";
-    if (S.readOnly) { t = "只能檢視"; s = "ro"; tip = "你沒有編輯這份行程的權限"; }
-    else if (S.mode === "connecting") { t = "連線中…"; s = "wait"; }
-    else if (S.mode === "local" && S.base) { t = "本機版・" + S.base.slice(5, 7) + "/" + S.base.slice(8, 10) + " " + S.base.slice(11, 16) + " 同步"; s = "wait"; tip = "這是從 claude.ai 頁面同步下來的行程。在這裡的修改只存在這個瀏覽器，不會傳回雲端。"; }
-    else if (S.mode === "local") { t = "只存在這個瀏覽器"; s = "wait"; tip = "在 claude.ai 登入後開啟，行程會存到雲端並在各裝置同步"; }
-    else if (S.dbError) { t = "連線中斷，變更可能沒存到"; s = "err"; }
-    else if (S.writeError) { t = S.writeError; s = "err"; }
-    else if (S.pending > 0) { t = "儲存中…"; s = "wait"; }
-    else if (S.stale) { t = "暫時連不上，可能不是最新"; s = "err"; }
-    else if (!S.loaded) { t = "載入中…"; s = "wait"; }
-    else { t = "已同步"; s = "ok"; tip = "行程存在雲端，打開這個頁面的人都看得到"; }
+    var t, st, tip;
+    var newer = S.fileSnap && S.fileSnap.savedAt !== S.base;
+    if (S.dirty && newer) { t = "行程檔有新版本，這裡有未匯出的修改"; st = "err"; tip = "匯出會用這裡的行程蓋掉行程檔；按「改用行程檔」則放棄這裡的修改。"; }
+    else if (S.dirty) { t = "有修改尚未匯出"; st = "err"; tip = "修改只存在這個瀏覽器。按「匯出行程」覆寫 " + PLAN_FILE + "，再 commit and push。"; }
+    else if (S.fileMissing) { t = "找不到行程檔"; st = "wait"; tip = PLAN_FILE + " 沒有載入，修改只存在這個瀏覽器。"; }
+    else if (S.base) { t = "行程檔 " + stamp(S.base); st = "ok"; tip = "和 " + PLAN_FILE + "（" + stamp(S.base) + " 匯出）相同"; }
+    else { t = "載入中…"; st = "wait"; tip = ""; }
     statusEl.textContent = t;
-    statusEl.dataset.state = s;
+    statusEl.dataset.state = st;
     statusEl.title = tip;
-  }
-  function applyReadOnly() {
-    document.body.classList.toggle("ro", S.readOnly);
-    if (S.readOnly) S.selected = null;
-    render();
+    useFileBtn.hidden = !(S.dirty && newer);
   }
 
   /* ---------- 畫面 ---------- */
@@ -939,64 +928,71 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
   render();
   scrollToFirst();
 
-  // 在本機直接打開檔案或放在 GitHub Pages 時，載入旁邊 kyoto-plan-offline.js 裡從雲端同步下來的行程
-  if (location.protocol === "file:" || /\.github\.io$/.test(location.hostname)) {
-    var sc = document.createElement("script");
-    sc.src = "kyoto-plan-offline.js";
-    sc.onload = function () {
-      var snap = window.KYOTO_PLAN_SNAPSHOT;
-      if (S.mode === "db" || !snap || !Array.isArray(snap.events) || typeof snap.savedAt !== "string") return;
-      if (S.base !== snap.savedAt) {
-        var m = new Map();
-        snap.events.forEach(function (v) { if (validEvent(v) && v.id) m.set(v.id, v); });
-        S.events = m; S.custom = new Map(); S.base = snap.savedAt;
-        persistLocal();
-      }
-      render(); scrollToFirst();
-    };
-    document.head.append(sc);
+  /* ---------- 行程檔：載入與匯出 ---------- */
+  function useSnapshot(snap) {
+    var m = new Map(), c = new Map();
+    snap.events.forEach(function (v) { if (validEvent(v) && v.id) m.set(v.id, v); });
+    (Array.isArray(snap.places) ? snap.places : []).forEach(function (v) { if (validPlace(v) && v.id) c.set(v.id, v); });
+    S.events = m; S.custom = c; S.base = snap.savedAt; S.dirty = false;
+    persistLocal();
   }
-
-  (async function connect() {
-    var api = window.claude && typeof window.claude.use === "function" ? window.claude : null;
-    var d = null;
-    if (api) { try { d = await api.use("db"); } catch (e) { d = null; } }
-    if (!d) { S.mode = "local"; setStatus(); return; }
-    var u = null;
-    try { u = await api.use("user"); } catch (e) { u = null; }
-    if (u && typeof u.can === "function") {
-      try { if ((await u.can("data.write")) === false) S.readOnly = true; } catch (e) { /* 未知就先允許編輯 */ }
+  function isoLocal(d) {
+    var off = -d.getTimezoneOffset(), sign = off >= 0 ? "+" : "-";
+    off = Math.abs(off);
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()) +
+      sign + pad(Math.floor(off / 60)) + ":" + pad(off % 60);
+  }
+  function snapshotText(savedAt) {
+    var evs = Array.from(S.events.values()).map(function (e) { var o = bodyOf(e); o.id = e.id; return o; })
+      .sort(function (a, b) { return a.day.localeCompare(b.day) || a.start - b.start || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+    return "// 京都行程的資料檔，index.html 會載入它。\n" +
+      "// 在本機打開 index.html 修改後，按「匯出行程」覆寫這個檔案，再 commit and push。\n" +
+      "window.KYOTO_PLAN_SNAPSHOT = " + JSON.stringify({ savedAt: savedAt, events: evs, places: Array.from(S.custom.values()) }, null, 1) + ";\n";
+  }
+  async function exportPlan() {
+    var savedAt = isoLocal(new Date()), text = snapshotText(savedAt);
+    try {
+      if (window.showSaveFilePicker) {
+        // Chrome、Edge：直接選專案資料夾裡的行程檔覆寫
+        var h = await window.showSaveFilePicker({ suggestedName: PLAN_FILE, types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] });
+        var w = await h.createWritable();
+        await w.write(text); await w.close();
+      } else {
+        // Safari、Firefox：下載到「下載項目」，再搬到專案資料夾
+        var url = URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
+        var a = el("a", { href: url, download: PLAN_FILE });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      statusEl.textContent = "匯出失敗，請再試一次"; statusEl.dataset.state = "err";
+      return;
     }
-    db = d; S.mode = "db"; S.events = new Map(); S.custom = new Map(); S.loaded = false;
-    document.body.classList.toggle("ro", S.readOnly);
-    if (S.readOnly) S.selected = null;
-    render();
+    S.base = savedAt; S.dirty = false; S.fileSnap = null;
+    persistLocal(); setStatus();
+  }
+  exportBtn.addEventListener("click", exportPlan);
+  useFileBtn.addEventListener("click", function () {
+    if (S.fileSnap) useSnapshot(S.fileSnap);
+    S.fileSnap = null; render(); scrollToFirst();
+  });
 
-    var gotEvents = false, firstPaint = true;
-    var timer = setTimeout(function () { if (!gotEvents) { S.stale = true; setStatus(); } }, 10000);
-    function redraw() { if (!S.drag) render(); }
-    db.collection("events").onSnapshot(function (snap) {
-      var m = new Map();
-      snap.docs.forEach(function (doc) {
-        var v = doc.data();
-        if (validEvent(v)) m.set(doc.id, Object.assign({}, v, { id: doc.id }));
-      });
-      S.events = m; S.loaded = true;
-      if (!snap.metadata.fromCache) { gotEvents = true; S.stale = false; clearTimeout(timer); }
-      redraw();
-      if (firstPaint && m.size) { firstPaint = false; scrollToFirst(); }
-    }, function (err) {
-      clearTimeout(timer); S.loaded = true; S.dbError = err && err.code; setStatus();
-    });
-    db.collection("places").onSnapshot(function (snap) {
-      var m = new Map();
-      snap.docs.forEach(function (doc) {
-        var v = doc.data();
-        if (validPlace(v)) m.set(doc.id, { id: doc.id, name: String(v.name).slice(0, 40), branch: typeof v.branch === "string" ? v.branch : "", cat: CATS.indexOf(v.cat) >= 0 ? v.cat : "景點" });
-      });
-      S.custom = m;
-      redraw();
-    }, function (err) { S.dbError = err && err.code; setStatus(); });
-  })();
+  var sc = document.createElement("script");
+  sc.src = PLAN_FILE;
+  sc.onload = function () {
+    var snap = window.KYOTO_PLAN_SNAPSHOT;
+    if (!snap || !Array.isArray(snap.events) || typeof snap.savedAt !== "string") { S.fileMissing = true; setStatus(); return; }
+    // 行程檔換了新版本：這裡沒有未匯出的修改就直接換上；有的話先留著，讓人自己選
+    if (snap.savedAt !== S.base) {
+      if (S.dirty) S.fileSnap = snap;
+      else useSnapshot(snap);
+    }
+    render(); scrollToFirst();
+  };
+  sc.onerror = function () { S.fileMissing = true; setStatus(); };
+  document.head.append(sc);
 })();
 </script>
+</body>
+</html>
