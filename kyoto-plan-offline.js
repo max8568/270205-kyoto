@@ -1,7 +1,7 @@
-// 從 claude.ai 頁面同步下來的行程快照，只給本機打開 kyoto-planner.html 時使用。
-// 重新同步時整個檔案會被覆寫。
+// 京都行程的資料檔，index.html 會載入它。
+// 在本機打開 index.html 修改後，按「匯出行程」覆寫這個檔案，再 commit and push。
 window.KYOTO_PLAN_SNAPSHOT = {
- "savedAt": "2026-12-10T00:37:08+08:00",
+ "savedAt": "2026-12-10T01:01:14+08:00",
  "events": [
   {
    "branch": "TPE T1 18:15 → KIX T1 21:45",
@@ -531,5 +531,6 @@ window.KYOTO_PLAN_SNAPSHOT = {
    "start": 840,
    "id": "seed-jx823"
   }
- ]
+ ],
+ "places": []
 };

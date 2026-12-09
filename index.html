@@ -246,7 +246,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
     <div class="top-r">
       <div id="status" class="status" data-state="wait">載入中…</div>
       <button id="useFileBtn" class="fold" type="button" hidden>改用行程檔</button>
-      <button id="exportBtn" class="btn" type="button" title="把目前的行程存成 kyoto-plan-offline.js">匯出行程</button>
+      <button id="exportBtn" class="btn" type="button" title="把目前的行程存成 kyoto-plan-offline.js（按住 Shift 再按可重新選擇存檔位置）">匯出行程</button>
     </div>
   </header>
   <main class="main">
@@ -500,7 +500,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
   }
 
   /* ---------- 狀態 ---------- */
-  function stamp(iso) { return iso.slice(5, 7) + "/" + iso.slice(8, 10) + " " + iso.slice(11, 16); }
+  function stamp(iso) { return iso.slice(5, 7) + "/" + iso.slice(8, 10) + " " + iso.slice(11, 19); }
   function setStatus() {
     var t, st, tip;
     var newer = S.fileSnap && S.fileSnap.savedAt !== S.base;
@@ -949,20 +949,51 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
       "// 在本機打開 index.html 修改後，按「匯出行程」覆寫這個檔案，再 commit and push。\n" +
       "window.KYOTO_PLAN_SNAPSHOT = " + JSON.stringify({ savedAt: savedAt, events: evs, places: Array.from(S.custom.values()) }, null, 1) + ";\n";
   }
-  async function exportPlan() {
-    var savedAt = isoLocal(new Date()), text = snapshotText(savedAt);
+  // 記住上次存檔的檔案（Chrome、Edge）：第一次選好專案資料夾裡的行程檔，之後直接覆寫
+  function idb(mode, fn) {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () { reject(new Error("indexedDB timeout")); }, 1500);
+      var req = indexedDB.open("kyoto-plan-270205", 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore("handles"); };
+      req.onerror = function () { reject(req.error); };
+      req.onsuccess = function () {
+        var tx = req.result.transaction("handles", mode), r = fn(tx.objectStore("handles"));
+        tx.oncomplete = function () { resolve(r && r.result); };
+        tx.onerror = function () { reject(tx.error); };
+      };
+    });
+  }
+  function getSavedHandle() { return idb("readonly", function (st) { return st.get("plan"); }).catch(function () { return null; }); }
+  function setSavedHandle(h) { return idb("readwrite", function (st) { st.put(h, "plan"); }).catch(function () {}); }
+  async function writeHandle(h, text) {
+    var w = await h.createWritable();
+    await w.write(text); await w.close();
+  }
+  async function exportPlan(e) {
+    var savedAt = isoLocal(new Date()), text = snapshotText(savedAt), where = "";
     try {
       if (window.showSaveFilePicker) {
-        // Chrome、Edge：直接選專案資料夾裡的行程檔覆寫
-        var h = await window.showSaveFilePicker({ suggestedName: PLAN_FILE, types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] });
-        var w = await h.createWritable();
-        await w.write(text); await w.close();
+        var h = await getSavedHandle(), ok = false;
+        if (h && !e.shiftKey) {
+          var perm = await h.queryPermission({ mode: "readwrite" });
+          if (perm !== "granted") perm = await h.requestPermission({ mode: "readwrite" });
+          if (perm === "granted") { await writeHandle(h, text); ok = true; }
+        }
+        if (!ok) {
+          var opts = { suggestedName: PLAN_FILE, types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] };
+          if (h) opts.startIn = h;
+          h = await window.showSaveFilePicker(opts);
+          await writeHandle(h, text);
+          await setSavedHandle(h);
+        }
+        where = h.name;
       } else {
         // Safari、Firefox：下載到「下載項目」，再搬到專案資料夾
         var url = URL.createObjectURL(new Blob([text], { type: "text/javascript" }));
         var a = el("a", { href: url, download: PLAN_FILE });
         document.body.append(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        where = "下載項目";
       }
     } catch (err) {
       if (err && err.name === "AbortError") return;
@@ -971,6 +1002,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
     }
     S.base = savedAt; S.dirty = false; S.fileSnap = null;
     persistLocal(); setStatus();
+    statusEl.title = "已存到 " + where + "（" + stamp(savedAt) + "）";
   }
   exportBtn.addEventListener("click", exportPlan);
   useFileBtn.addEventListener("click", function () {
