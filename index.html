@@ -898,7 +898,8 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
   }
   function hideHover() { hoverLine.hidden = true; hoverY = null; }
   scroller.addEventListener("pointermove", function (e) {
-    if (e.pointerType !== "mouse" || (S.drag && S.drag.moved)) { hideHover(); return; }
+    // 只有行程欄展開成 6 天並排時才顯示
+    if (!S.wide || e.pointerType !== "mouse" || (S.drag && S.drag.moved)) { hideHover(); return; }
     var r = lanesEl.getBoundingClientRect();
     var top = weekEl.hidden ? r.top - 8 : Math.max(r.top - 8, weekEl.getBoundingClientRect().bottom);
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < top || e.clientY > r.bottom + 8) { hideHover(); return; }
@@ -912,7 +913,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
   function setWide(on) {
     S.wide = on;
     try { localStorage.setItem(UI_KEY, JSON.stringify({ wide: on })); } catch (e) { /* 忽略 */ }
-    if (on) S.selected = null;
+    if (on) S.selected = null; else hideHover();
     render(); scrollToFirst();
     (on ? unfoldBtn : foldBtn).focus();
   }
