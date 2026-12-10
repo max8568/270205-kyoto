@@ -224,7 +224,9 @@ body.wide .empty { font-size: 0.8rem; }
 }
 body.dragging, body.dragging * { cursor: grabbing !important; }
 body.ro .card, body.ro .ev { cursor: default; }
-body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: none; }
+/* 只能瀏覽時，手指按在行程卡上也能捲動 */
+body.ro .ev { touch-action: auto; }
+body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exportBtn { display: none; }
 
 @media (max-width: 1000px) and (min-width: 761px) {
   .main { grid-template-columns: 112px minmax(0, 1fr) 360px; }
@@ -517,6 +519,9 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm { display: no
 
   /* ---------- 畫面 ---------- */
   function render() {
+    // 手機只能瀏覽：不能拖曳、調整長度或刪除，也不顯示「匯出行程」
+    S.readOnly = phoneMq.matches;
+    document.body.classList.toggle("ro", S.readOnly);
     document.body.classList.toggle("wide", isWide());
     renderDays(); renderChips(); renderList(); renderTimeline(); renderHint(); setStatus();
   }
