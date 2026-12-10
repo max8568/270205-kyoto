@@ -235,6 +235,9 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exp
 @media (max-width: 760px) {
   .main { grid-template-columns: minmax(0, 1fr); padding-block: 10px; }
   .rail, .side { display: none; }
+  /* 時間文字的下緣對齊左邊標題，不是用綠框對齊 */
+  .top, .top-r, .status { align-items: baseline; }
+  .status::before { align-self: center; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .card, .chip, .day { transition: background-color 0.12s, border-color 0.12s; }
