@@ -71,6 +71,12 @@ button, input, select { font: inherit; color: inherit; }
 .status { font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .status[data-state="ok"] { color: var(--shop); background: var(--shop-bg); }
+/* 行程檔的時間前面用檔案小圖示代替圓點 */
+.status[data-state="ok"]::before {
+  width: 13px; height: 13px; border-radius: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 1.75h5.25L12.5 5v9.25H4z'/%3E%3Cpath d='M9 1.75V5.25h3.5M6.25 8.5h4M6.25 11h4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 1.75h5.25L12.5 5v9.25H4z'/%3E%3Cpath d='M9 1.75V5.25h3.5M6.25 8.5h4M6.25 11h4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 .status[data-state="err"] { color: var(--food); background: var(--food-bg); }
 .status[data-state="ro"] { color: var(--sight); background: var(--sight-bg); }
 .top-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -512,7 +518,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exp
     if (S.dirty && newer) { t = "行程檔有新版本，這裡有未匯出的修改"; st = "err"; tip = "匯出會用這裡的行程蓋掉行程檔；按「改用行程檔」則放棄這裡的修改。"; }
     else if (S.dirty) { t = "有修改尚未匯出"; st = "err"; tip = "修改只存在這個瀏覽器。按「匯出行程」覆寫 " + PLAN_FILE + "，再 commit and push。"; }
     else if (S.fileMissing) { t = "找不到行程檔"; st = "wait"; tip = PLAN_FILE + " 沒有載入，修改只存在這個瀏覽器。"; }
-    else if (S.base) { t = (phoneMq.matches ? "" : "行程檔 ") + stamp(S.base); st = "ok"; tip = "和 " + PLAN_FILE + "（" + stamp(S.base) + " 匯出）相同"; }
+    else if (S.base) { t = stamp(S.base); st = "ok"; tip = "和 " + PLAN_FILE + "（" + stamp(S.base) + " 匯出）相同"; }
     else { t = "載入中…"; st = "wait"; tip = ""; }
     statusEl.textContent = t;
     statusEl.dataset.state = st;
