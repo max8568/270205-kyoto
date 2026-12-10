@@ -509,7 +509,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exp
     if (S.dirty && newer) { t = "行程檔有新版本，這裡有未匯出的修改"; st = "err"; tip = "匯出會用這裡的行程蓋掉行程檔；按「改用行程檔」則放棄這裡的修改。"; }
     else if (S.dirty) { t = "有修改尚未匯出"; st = "err"; tip = "修改只存在這個瀏覽器。按「匯出行程」覆寫 " + PLAN_FILE + "，再 commit and push。"; }
     else if (S.fileMissing) { t = "找不到行程檔"; st = "wait"; tip = PLAN_FILE + " 沒有載入，修改只存在這個瀏覽器。"; }
-    else if (S.base) { t = "行程檔 " + stamp(S.base); st = "ok"; tip = "和 " + PLAN_FILE + "（" + stamp(S.base) + " 匯出）相同"; }
+    else if (S.base) { t = (phoneMq.matches ? "" : "行程檔 ") + stamp(S.base); st = "ok"; tip = "和 " + PLAN_FILE + "（" + stamp(S.base) + " 匯出）相同"; }
     else { t = "載入中…"; st = "wait"; tip = ""; }
     statusEl.textContent = t;
     statusEl.dataset.state = st;
