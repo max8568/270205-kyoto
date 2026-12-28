@@ -1,7 +1,7 @@
 // 京都行程的資料檔，index.html 會載入它。
 // 在本機打開 index.html 修改後，按「匯出行程」覆寫這個檔案，再 commit and push。
 window.KYOTO_PLAN_SNAPSHOT = {
- "savedAt": "2026-12-10T01:01:14+08:00",
+ "savedAt": "2026-12-28T23:15:30+08:00",
  "events": [
   {
    "branch": "TPE T1 18:15 → KIX T1 21:45",
@@ -261,15 +261,15 @@ window.KYOTO_PLAN_SNAPSHOT = {
    "id": "emxevc5v6knvwev"
   },
   {
-   "branch": "ASTY 1F",
-   "cat": "抹茶",
+   "placeId": "tullys-mitsui",
+   "name": "TULLY'S",
+   "branch": "京都三井ビル店",
+   "cat": "奶茶",
    "day": "0208",
-   "dur": 30,
-   "name": "茶寮都路里",
-   "placeId": "tsujiri-asty",
    "start": 540,
-   "url": "https://maps.app.goo.gl/YXBgEGkeBueK6BWBA",
-   "id": "emxevfnpxgr1bfs"
+   "dur": 30,
+   "url": "https://maps.app.goo.gl/QxMZyCmxCVJFVVTh8",
+   "id": "emy7f5kzow65flj"
   },
   {
    "branch": "",
