@@ -232,7 +232,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 body.ro .card, body.ro .ev { cursor: default; }
 /* 只能瀏覽時，手指按在行程卡上也能捲動 */
 body.ro .ev { touch-action: auto; }
-body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exportBtn { display: none; }
+body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro .side-head .help, body.ro #exportBtn { display: none; }
 
 @media (max-width: 1000px) and (min-width: 761px) {
   .main { grid-template-columns: 112px minmax(0, 1fr) 360px; }
@@ -273,7 +273,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exp
           </div>
           <div id="dayChips" class="chips"></div>
         </div>
-        <p class="help">拖到右邊的時間軸放入。手機上先點地點，再點時間軸上的時間。</p>
+        <p class="help">拖到右邊的時間軸放入，或先點地點，再點時間軸上的時間。</p>
       </div>
       <div id="list" class="list"></div>
     </aside>
@@ -416,6 +416,9 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exp
   var scroller = $("scroller"), grid = $("grid"), hoursEl = $("hours"), lanesEl = $("lanes"), ghost = $("ghost");
   var weekEl = $("weekhead"), weekCols = $("weekcols"), foldBtn = $("foldBtn"), unfoldBtn = $("unfoldBtn");
   var UI_KEY = "kyoto-plan-270205-ui", phoneMq = window.matchMedia("(max-width: 760px)");
+  // 平板：主要用手指操作的裝置。接了鍵盤或觸控板的 iPad 會自稱 Mac，所以另外看觸控點數；有觸控螢幕的筆電不算
+  var touchMq = window.matchMedia("(hover: none) and (pointer: coarse)");
+  var tabletUa = /Android|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   try { S.wide = JSON.parse(localStorage.getItem(UI_KEY) || "{}").wide === true; } catch (e) { S.wide = false; }
   var preview = document.createElement("div");
   preview.className = "preview";
@@ -528,8 +531,9 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exp
 
   /* ---------- 畫面 ---------- */
   function render() {
-    // 手機只能瀏覽：不能拖曳、調整長度或刪除，也不顯示「匯出行程」
-    S.readOnly = phoneMq.matches;
+    // 手機和平板只能瀏覽：不能拖曳、調整長度或刪除，也不顯示「匯出行程」
+    S.readOnly = phoneMq.matches || touchMq.matches || tabletUa;
+    if (S.readOnly) S.selected = null;
     document.body.classList.toggle("ro", S.readOnly);
     document.body.classList.toggle("wide", isWide());
     renderDays(); renderChips(); renderList(); renderTimeline(); renderHint(); setStatus();
@@ -702,7 +706,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exp
   }
   function renderLane(lane, evs, wide) {
     if (!evs.length) {
-      lane.append(el("div", { class: "empty", text: wide ? "還沒有安排" : S.readOnly || phoneMq.matches ? "這天還沒有安排" : "把左邊的地點拖到這裡" }));
+      lane.append(el("div", { class: "empty", text: wide ? "還沒有安排" : S.readOnly ? "這天還沒有安排" : "把左邊的地點拖到這裡" }));
     }
     layout(evs).forEach(function (it) {
       var e = it.ev, h = e.dur / 60 * HOUR_H, compact = h < 38;
@@ -933,9 +937,11 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro #exp
   }
   foldBtn.addEventListener("click", function () { setWide(true); });
   unfoldBtn.addEventListener("click", function () { setWide(false); });
-  function onPhoneChange() { if (!S.drag) render(); }
-  if (phoneMq.addEventListener) phoneMq.addEventListener("change", onPhoneChange);
-  else if (phoneMq.addListener) phoneMq.addListener(onPhoneChange);
+  function onDeviceChange() { if (!S.drag) render(); }
+  [phoneMq, touchMq].forEach(function (mq) {
+    if (mq.addEventListener) mq.addEventListener("change", onDeviceChange);
+    else if (mq.addListener) mq.addListener(onDeviceChange);
+  });
 
   /* ---------- 啟動 ---------- */
   renderHours();
