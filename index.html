@@ -132,6 +132,8 @@ button, input, select { font: inherit; color: inherit; }
 .card .br { color: var(--muted); font-size: 0.8rem; margin-left: 4px; }
 .card .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 0.72rem; margin-top: 3px; align-items: center; }
 .tag { padding: 0 6px; border-radius: 4px; background: var(--cbg); color: var(--c); }
+/* 已完成預約：卡片和行程方塊共用 */
+.booked { padding: 0 6px; border-radius: 4px; background: var(--c); color: var(--surface); font-family: var(--font-body); font-size: 0.68rem; line-height: 1.5; white-space: nowrap; }
 .docday { color: var(--muted); font-family: var(--font-mono); }
 .when { color: var(--accent); font-family: var(--font-mono); }
 .card .links { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.75rem; }
@@ -322,14 +324,14 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro .sid
   }
   var PLACES = [
     P("gk54", "GK54 台北 → 關西", "TPE T1 18:15 → KIX T1 21:45", "交通", A0, "0205", "", { dur: 210 }),
-    P("charter", "包車 關西機場 → 飯店", "KKday・約 1.5 小時", "交通", A0, "0205", "", { dur: 90 }),
+    P("charter", "包車 關西機場 → 飯店", "KKday・約 1.5 小時", "交通", A0, "0205", "", { dur: 90, booked: true }),
     P("hotel", "Hotel Vischio Kyoto by GRANVIA", "", "住宿", A0, "0205", "3XApTj6RWuanm4Tb8"),
     P("breakfast", "飯店早餐", "06:30–11:00", "餐廳", A0, "0208", ""),
     P("haruka", "HARUKA 京都 → 關西機場", "08:45 → 10:05", "交通", A0, "0210", "", { dur: 80, link: "https://www.kkday.com/zh-tw/product/18940-kansai-airport-haruka-ticket-japan", linkText: "車票" }),
     P("jx823", "JX823 關西 → 台北", "KIX T1 14:00 → TPE T1 16:20", "交通", A0, "0210", "", { dur: 140 }),
 
     P("tonkatsu", "名代豬排", "", "餐廳", A1, "0206", ""),
-    P("jojoen", "敘敘苑", "伊勢丹店 7F", "餐廳", A1, "0207", "hYPNtp4bjVUWEPB19", { dur: 90, link: "https://booking.resty.jp/webrsv/search/s014005101/24869?language=zh-Hans", linkText: "預約" }),
+    P("jojoen", "敘敘苑", "伊勢丹店 7F", "餐廳", A1, "0207", "hYPNtp4bjVUWEPB19", { dur: 90, booked: true, link: "https://booking.resty.jp/webrsv/search/s014005101/24869?language=zh-Hans", linkText: "預約" }),
     P("dashi-en", "だし茶漬け えん", "Porta Dining 西エリア", "餐廳", A1, "0207", ""),
     P("komeda", "Komeda's", "AEON 2F", "餐廳", A1, "0207", ""),
     P("gyutan", "牛タン福助", "AEON 4F", "餐廳", A1, "0209", "GdzDd8CRifLJ9rfZ7"),
@@ -612,6 +614,7 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro .sid
   }
   function card(p, evs) {
     var meta = el("div", { class: "meta" }, el("span", { class: "tag", text: p.cat }));
+    if (p.booked) meta.append(el("span", { class: "booked", text: "已預約" }));
     if (p.day) meta.append(el("span", { class: "docday", text: "原列 " + dayInfo(p.day).md }));
     if (evs && evs.length) {
       var f = evs[0];
@@ -718,12 +721,15 @@ body.ro .ev .del, body.ro .ev .rs, body.ro .add, body.ro .card .rm, body.ro .sid
       // 單日檢視的卡片顯示時段；收合成 6 天並排時不顯示
       // 有時間時「地圖」放在時間後面，沒有時間時放在分店後面
       var map = !compact && safeUrl(e.url) ? el("a", { href: e.url, target: "_blank", rel: "noopener", text: "地圖" }) : null;
-      if (!wide) b.append(el("div", { class: "t" }, el("span", { class: "tr", text: fmt(e.start) + "–" + fmt(e.start + e.dur) }), map));
+      // 「已預約」跟著地點走，不存在行程檔裡
+      var place = findPlace(e.placeId), booked = place && place.booked ? el("span", { class: "booked", text: "已預約" }) : null;
+      if (!wide) b.append(el("div", { class: "t" }, el("span", { class: "tr", text: fmt(e.start) + "–" + fmt(e.start + e.dur) }), map, booked));
       b.append(el("div", { class: "n", text: e.name }));
       if (!compact) {
         var sub = el("div", { class: "b" });
         if (e.branch) sub.append(el("span", { text: e.branch }));
         if (wide && map) sub.append(map);
+        if (wide && booked) sub.append(booked);
         if (sub.childNodes.length) b.append(sub);
       }
       b.append(el("button", { class: "del", type: "button", "aria-label": "從行程移除 " + e.name, text: "×" }));
